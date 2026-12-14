@@ -95,6 +95,9 @@ export const text = {
       /** Toast when a dinner lands on a day too soon for its heads-up. */
       tooSoon: (/** @type {string} */ title, /** @type {number} */ n, /** @type {string} */ what) =>
         `${toastTitle(title)} needs ${n === 1 ? 'a day’s' : `${n} days’`} notice: ${what}`,
+      /** Event title in the heads-up Google Calendar (#303, apps-script/): "Heads-up: Soak the chickpeas overnight — for Friday’s Chana Masala". */
+      calendarTitle: (/** @type {string} */ what, /** @type {string} */ weekday, /** @type {string} */ title) =>
+        `Heads-up: ${what.replace(/[.\s]+$/, '')} — for ${weekday}’s ${title}`,
     },
   },
 
