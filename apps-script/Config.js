@@ -1,10 +1,11 @@
 // MealCaster heads-up calendar: your settings. Setup steps are in apps-script/README.md.
 //
-// This file is yours: updating Code.js never changes it. After a change here, run `setup` again if you changed
-// CALENDAR_NAME, else the next run (within 15 minutes) or `runNow` picks it up.
+// This file is yours: updating Code.js never changes it. After a change here, save, then run `setup` if you changed
+// calendarName; anything else is picked up by the next run (within 15 minutes) or by `runNow`.
 
 var CONFIG = {
-  // Tab names as in the app: Google Sheets connection → the tab names step. Only these three are read.
+  // Tab names as in the app (Tab names (advanced), on the step where you choose the spreadsheet). Only these three
+  // tabs are read.
   tabs: {
     weeklyPlan: 'WeeklyPlan',
     recipes: 'Recipes',
