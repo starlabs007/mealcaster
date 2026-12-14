@@ -169,6 +169,9 @@ more, and the editor keeps those as they are.
   day; keys MealCaster doesn't know are kept; a cell that isn't valid JSON shows nothing and is left as it is until
   the recipe gets a heads-up in the app. Optional: added to an existing sheet on the next sync, no schema change
   (older builds leave the column alone).
+- **Alarms when the app is closed:** an Apps Script in the spreadsheet puts each heads-up in a **MealCaster** Google
+  Calendar with a pop-up alarm (19:00 the evening before, 08:00 on the day), updated every 15 minutes and shareable
+  with the household. Setup: [`apps-script/README.md`](apps-script/README.md).
 
 ## Recipe tags
 
@@ -471,6 +474,8 @@ dev/samples/                 dev sample data generator (plain Node modules, neve
                              templates, cuisines, ingredient catalog, phrases, images.js (TheMealDB photo cache)
 config/csp.js                Content Security Policy <meta> plugin: inline scripts in index.html allowed by sha256
                              hash, computed at build/serve time (plain Node module, tested)
+apps-script/                 heads-up Google Calendar script (README.md): Code.js is built from src/lib by
+                             `npm run build:apps-script` (build.js, src/entry.js + src/shell.js); Config.js = settings
 .cache/                      gitignored: sample-images.json
 ```
 
