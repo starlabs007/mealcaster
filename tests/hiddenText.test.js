@@ -1,6 +1,6 @@
 // No invisible or bidirectional characters in the repo's text files. GitHub flags them as "hidden or bidirectional
 // Unicode text" because they can make code read differently from how it runs. Where the app needs one (the isolate
-// marks around toast titles in toastText.js), write it as an escape: '⁨'.
+// marks around toast titles in toastText.js), write it as an escape: '\u2068'.
 
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
@@ -15,7 +15,8 @@ const BINARY = /\.(png|jpe?g|gif|webp|ico|mp4|webm|mov|xlsx|zip|pdf|woff2?)$/i;
 const HIDDEN = /[\p{Cf}\p{Zl}\p{Zp}\p{Co}\p{Zs}\p{Cc}]/u;
 const ALLOWED = new Set([' ', '\t', '\n', '\r']);
 
-const files = execFileSync('git', ['ls-files', '-z'], { cwd: root, encoding: 'utf8' })
+// Tracked files and new ones not yet added (but not ignored ones), so a local run catches a new file before CI.
+const files = execFileSync('git', ['ls-files', '-z', '--cached', '--others', '--exclude-standard'], { cwd: root, encoding: 'utf8' })
   .split('\0')
   .filter((path) => path && !BINARY.test(path));
 
