@@ -22,6 +22,19 @@ const HEADER = `/**
 // (npm run build:apps-script).
 `;
 
+// Invisible and bidirectional characters (format, separator, private-use, control and unusual space characters, as in
+// tests/hiddenText.test.js). Sources may only hold them as escapes ('\u2068'), but esbuild writes the raw mark back,
+// which GitHub flags as hidden text. So in the bundle they sit in string and regex literals, where an escape (one per
+// UTF-16 unit) means the same.
+const HIDDEN = /[\p{Cf}\p{Zl}\p{Zp}\p{Co}\p{Zs}\p{Cc}]/gu;
+const KEEP = new Set([' ', '\t', '\n', '\r']);
+
+/** @param {string} code */
+export const escapeHidden = (code) =>
+  code.replace(HIDDEN, (ch) =>
+    KEEP.has(ch) ? ch : [...Array(ch.length).keys()].map((i) => `\\u${ch.charCodeAt(i).toString(16).padStart(4, '0')}`).join(''),
+  );
+
 /** The text of Code.js. */
 export async function buildCode() {
   const result = await build({
@@ -39,7 +52,7 @@ export async function buildCode() {
     },
   });
   const output = Array.isArray(result) ? result[0] : result;
-  const bundle = /** @type {import('rollup').RollupOutput} */ (output).output[0].code;
+  const bundle = escapeHidden(/** @type {import('rollup').RollupOutput} */ (output).output[0].code);
   const shell = await readFile(here('./src/shell.js'), 'utf8');
   return `${HEADER}\n${bundle.trim()}\n\n${shell.trim()}\n`;
 }

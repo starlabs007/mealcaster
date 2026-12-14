@@ -4,15 +4,16 @@
 //
 // Plain module (no runes) so text.js and the toast components can both import it.
 
-const START = '⁨';
-const END = '⁩';
-const MARKED = /⁨([^⁩]*)⁩/g;
+// Written as escapes: the raw marks are invisible in editors and GitHub flags them as hidden text.
+const START = '\u2068';
+const END = '\u2069';
+const MARKED = /\u2068([^\u2069]*)\u2069/g;
 
 /** Marks a title for the toast; an already marked one ("Surprise! <title>") stays as it is. @param {string} title */
 export const toastTitle = (title) => (title.includes(START) ? title : `${START}${title}${END}`);
 
 /** The message without the marks, for screen readers and the tooltip. @param {string} message */
-export const toastPlain = (message) => message.replace(/[⁨⁩]/g, '');
+export const toastPlain = (message) => message.replace(/[\u2068\u2069]/g, '');
 
 /** Length of the longest marked title (0 = none, nothing to shorten). @param {string} message */
 export const longestTitle = (message) => Math.max(0, ...[...message.matchAll(MARKED)].map((m) => m[1].length));

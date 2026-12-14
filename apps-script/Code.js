@@ -54,8 +54,8 @@ var __spreadProps = (a, b) => __defProps(a, __getOwnPropDescs(b));
   const sourceAddedByYou = "Added by you";
   const sourceEveryWeek = "Every week";
   const headsUpKeys = { text: "text", daysBefore: "daysBefore" };
-  const START = "⁨";
-  const END = "⁩";
+  const START = "\u2068";
+  const END = "\u2069";
   const toastTitle = (title) => title.includes(START) ? title : `${START}${title}${END}`;
   function plural(n, singular, pluralForm = singular + "s") {
     return n === 1 ? singular : pluralForm;

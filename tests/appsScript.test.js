@@ -5,7 +5,7 @@ import { describe, it, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
-import { buildCode, OUTPUT } from '../apps-script/build.js';
+import { buildCode, escapeHidden, OUTPUT } from '../apps-script/build.js';
 import { SCHEMA, SCHEMA_VERSION } from '../src/lib/schema.js';
 
 const code = readFileSync(OUTPUT, 'utf8');
@@ -14,6 +14,11 @@ const configCode = readFileSync(new URL('../apps-script/Config.js', import.meta.
 describe('Code.js', () => {
   it('is what the sources build (run npm run build:apps-script)', async () => {
     assert.equal(code, await buildCode());
+  });
+
+  it('writes invisible characters from the sources as escapes', () => {
+    assert.equal(escapeHidden('a\u2068b\u2069 c\t\u{F0000}'), 'a\\u2068b\\u2069 c\t\\udb80\\udc00');
+    assert.match(code, /const START = "\\u2068";/);
   });
 
   it('keeps to syntax Apps Script runs and lists the functions to run', () => {
