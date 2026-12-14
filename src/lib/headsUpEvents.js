@@ -7,7 +7,6 @@
 
 import { addDays, formatWeekday } from './dates.js';
 import { parseHeadsUps } from './headsUps.js';
-import { hrefFor } from './routes.js';
 import { text } from './text.js';
 
 /** @typedef {Record<string, unknown>} Row a sheet row, column header → cell value */
@@ -106,6 +105,57 @@ export function cellDate(v, timeZone) {
   return m ? `${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}` : '';
 }
 
+const isWhole = (n, min) => typeof n === 'number' && Number.isInteger(n) && n >= min;
+
+/**
+ * The config with every setting checked: one that is missing takes its default, and one that is wrong takes its
+ * default too and is named in `problems` (the script logs them).
+ * @param {Partial<CalendarConfig> & { timeZone: string }} config
+ * @returns {{ config: Required<CalendarConfig> & { alarmMinutes: number[] }, problems: string[] }}
+ */
+export function calendarConfig(config) {
+  /** @type {string[]} */
+  const problems = [];
+  /** @param {string} name @param {(v: any) => boolean} ok */
+  const pick = (name, ok) => {
+    const v = config[name];
+    if (v === undefined || v === null) return DEFAULT_CONFIG[name];
+    if (ok(v)) return v;
+    problems.push(`${name}: ${JSON.stringify(v)} isn't valid, so ${JSON.stringify(DEFAULT_CONFIG[name])} is used.`);
+    return DEFAULT_CONFIG[name];
+  };
+  // In Config.js order, so the problems are listed in that order too.
+  const eveningTime = pick('eveningTime', (v) => parseTime(v) !== null);
+  const morningTime = pick('morningTime', (v) => parseTime(v) !== null);
+  // Google Calendar takes at most 5 reminders on an event, each at most 4 weeks (40,320 minutes) before it.
+  const alarms = pick('alarmMinutes', (v) => Array.isArray(v) && new Set(v).size <= 5 && v.every((n) => isWhole(n, 0) && n <= 40_320));
+  return {
+    config: {
+      timeZone: config.timeZone,
+      eveningTime,
+      morningTime,
+      alarmMinutes: [...new Set(alarms)].sort((a, b) => a - b),
+      durationMinutes: pick('durationMinutes', (v) => isWhole(v, 1)),
+      lookaheadDays: pick('lookaheadDays', (v) => isWhole(v, 0)),
+      appUrl: pick('appUrl', (v) => typeof v === 'string'),
+    },
+    problems,
+  };
+}
+
+/** "YYYY-MM-DD HH:MM" of `instant` in `timeZone` (the script compares it with Google's own formatting). */
+export function wallTime(instant, timeZone) {
+  const p = zoneParts(instant, timeZone);
+  return `${p.year}-${pad(p.month)}-${pad(p.day)} ${pad(p.hour)}:${pad(p.minute)}`;
+}
+
+/**
+ * The app's link to a dinner's recipe: `hrefFor('/recipe/<id>', { day })` in routes.js, written out because Apps
+ * Script has no URLSearchParams (a test keeps the two the same).
+ * @param {string} id @param {string} day
+ */
+export const recipeLink = (id, day) => `#/recipe/${encodeURIComponent(id)}?day=${encodeURIComponent(day)}`;
+
 /**
  * The events the calendar should hold: one per heads-up of a planned dinner, due from today up to `lookaheadDays`
  * ahead. A heads-up whose start has already passed gets none (the app tells you at planning time instead).
@@ -113,10 +163,10 @@ export function cellDate(v, timeZone) {
  * @returns {CalendarEvent[]} by start, then key
  */
 export function wantedEvents({ plan, recipes, config, now }) {
-  const cfg = { ...DEFAULT_CONFIG, ...config };
-  const evening = parseTime(cfg.eveningTime) ?? /** @type {number} */ (parseTime(DEFAULT_CONFIG.eveningTime));
-  const morning = parseTime(cfg.morningTime) ?? /** @type {number} */ (parseTime(DEFAULT_CONFIG.morningTime));
-  const alarms = [...new Set((cfg.alarmMinutes ?? []).map(Number).filter((n) => Number.isFinite(n) && n >= 0))].sort((a, b) => a - b);
+  const { config: cfg } = calendarConfig(config);
+  const evening = /** @type {number} */ (parseTime(cfg.eveningTime));
+  const morning = /** @type {number} */ (parseTime(cfg.morningTime));
+  const alarms = cfg.alarmMinutes;
   const today = isoInZone(now, cfg.timeZone);
   const lastDay = addDays(today, cfg.lookaheadDays);
 
@@ -152,8 +202,8 @@ export function wantedEvents({ plan, recipes, config, now }) {
         start,
         end: new Date(start.getTime() + cfg.durationMinutes * 60_000),
         title: text.common.headsUps.calendarTitle(headsUp.text, formatWeekday(dinner), title),
-        description: cfg.appUrl ? `${cfg.appUrl}${hrefFor(`/recipe/${id}`, { day: dinner })}` : '',
-        alarms,
+        description: cfg.appUrl ? `${cfg.appUrl}${recipeLink(id, dinner)}` : '',
+        alarms: [...alarms],
       });
     });
   }

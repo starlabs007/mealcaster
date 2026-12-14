@@ -3,7 +3,8 @@
 
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { cellDate, isoInZone, parseTime, reconcile, wantedEvents, zonedInstant } from '../src/lib/headsUpEvents.js';
+import { calendarConfig, cellDate, DEFAULT_CONFIG, isoInZone, parseTime, recipeLink, reconcile, wallTime, wantedEvents, zonedInstant } from '../src/lib/headsUpEvents.js';
+import { hrefFor } from '../src/lib/routes.js';
 
 const LONDON = 'Europe/London';
 const LA = 'America/Los_Angeles';
@@ -47,7 +48,7 @@ describe('wantedEvents', () => {
   });
 
   it('takes the times, length and alarms from the config', () => {
-    const events = run([planRow('2026-12-19', 'duck')], { eveningTime: '20:30', morningTime: '7:15', durationMinutes: 30, alarmMinutes: [60, 0, 60, -5] });
+    const events = run([planRow('2026-12-19', 'duck')], { eveningTime: '20:30', morningTime: '7:15', durationMinutes: 30, alarmMinutes: [60, 0, 60] });
     assert.deepEqual(summary(events), [
       ['2026-12-19|duck|0', '2026-12-17T20:30:00.000Z'],
       ['2026-12-19|duck|1', '2026-12-19T07:15:00.000Z'],
@@ -136,12 +137,55 @@ describe('wantedEvents', () => {
     ]);
   });
 
+  it('links the way the app does', () => {
+    // Recipe ids are letters, digits, _ and - (routes.js recipeRouteId), so neither form escapes anything.
+    for (const [id, day] of [['chana', '2026-12-18'], ['custom-pho-bo-x1z9', '2027-01-02']]) {
+      assert.equal(recipeLink(id, day), hrefFor(`/recipe/${id}`, { day }));
+    }
+  });
+
   it('leaves out the link without an app URL', () => {
     assert.equal(run([planRow('2026-12-18', 'chana')], { appUrl: '' })[0].description, '');
   });
 });
 
+describe('calendarConfig', () => {
+  it('fills in missing settings with the defaults', () => {
+    const { config: cfg, problems } = calendarConfig({ timeZone: LONDON, eveningTime: undefined, appUrl: null });
+    assert.deepEqual(cfg, { ...DEFAULT_CONFIG, alarmMinutes: [0], timeZone: LONDON });
+    assert.deepEqual(problems, []);
+  });
+
+  it('keeps good settings, sorting the alarms and dropping repeats', () => {
+    const good = { timeZone: LA, eveningTime: '18:30', morningTime: '6:00', durationMinutes: 5, alarmMinutes: [30, 0, 30], lookaheadDays: 0, appUrl: '' };
+    assert.deepEqual(calendarConfig(good), { config: { ...good, alarmMinutes: [0, 30] }, problems: [] });
+  });
+
+  it('uses the default for a wrong setting and names it', () => {
+    const { config: cfg, problems } = calendarConfig({ timeZone: LONDON, eveningTime: '7pm', durationMinutes: 0, alarmMinutes: [0, -5], lookaheadDays: '7' });
+    assert.equal(cfg.eveningTime, '19:00');
+    assert.equal(cfg.durationMinutes, 15);
+    assert.deepEqual(cfg.alarmMinutes, [0]);
+    assert.equal(cfg.lookaheadDays, 7);
+    assert.deepEqual(problems, [
+      'eveningTime: "7pm" isn\'t valid, so "19:00" is used.',
+      'alarmMinutes: [0,-5] isn\'t valid, so [0] is used.',
+      'durationMinutes: 0 isn\'t valid, so 15 is used.',
+      'lookaheadDays: "7" isn\'t valid, so 7 is used.',
+    ]);
+  });
+
+  it('gives no alarms for an empty list', () => {
+    assert.deepEqual(run([planRow('2026-12-18', 'chana')], { alarmMinutes: [] })[0].alarms, []);
+  });
+});
+
 describe('time helpers', () => {
+  it('formats the wall-clock time in a time zone', () => {
+    assert.equal(wallTime(new Date('2026-12-15T03:05:00Z'), LA), '2026-12-14 19:05');
+    assert.equal(wallTime(new Date('2026-12-14T23:00:00Z'), LONDON), '2026-12-14 23:00');
+  });
+
   it('parses HH:MM', () => {
     assert.equal(parseTime('19:00'), 1140);
     assert.equal(parseTime('7:05'), 425);
